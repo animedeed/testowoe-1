@@ -14,53 +14,50 @@
 ```mermaid
 flowchart TB
     subgraph domain["Доменные микросервисы"]
-        ORD["Order Service<br/>(заказы)"]
-        CART["Cart Service<br/>(корзина)"]
+        ORD["Order Service"]
+        CART["Cart Service"]
     end
 
     subgraph initiators["Инициаторы отправки"]
-        SCHED["Scheduler / Trigger Service<br/>(отложенные и триггерные пуши:<br/>«корзина без действий N часов»)"]
-        CAMP["Campaign Service<br/>(рекламные рассылки,<br/>сегменты, интерфейс маркетолога)"]
+        SCHED["Scheduler / Trigger Service"]
+        CAMP["Campaign Service"]
     end
 
-    KAFKA[("Event Bus — Kafka<br/>топики: order.cancelled,<br/>cart.abandoned, campaign.launch ...")]
+    KAFKA[("Event Bus — Kafka")]
 
     subgraph core["Ядро нотификаций"]
-        NS["Notification Service<br/>(правила: событие → тип уведомления;<br/>проверка настроек пользователя;<br/>rate limiting / дедупликация)"]
-        TPL["Template Service<br/>(шаблоны текстов, локализация,<br/>подстановка данных)"]
-        PREF[("User Preferences DB<br/>(подписки/отписки<br/>по категориям)")]
-        TOK[("Device Token Registry<br/>(FCM/APNs-токены устройств,<br/>платформа, актуальность)")]
+        NS["Notification Service<br/>правила · настройки · rate limiting"]
+        TPL["Template Service"]
+        PREF[("User Preferences DB")]
+        TOK[("Device Token Registry")]
     end
 
-    QUEUE[("Очередь отправки<br/>(Kafka topic / RabbitMQ)<br/>+ DLQ для неудачных")]
+    QUEUE[("Очередь отправки + DLQ")]
 
     subgraph senders["Отправка"]
-        PS["Push Sender Workers<br/>(масштабируются горизонтально,<br/>ретраи, обработка ответов провайдеров)"]
-        FCM["FCM<br/>(Android)"]
-        APNS["APNs<br/>(iOS)"]
+        PS["Push Sender Workers"]
+        FCM["FCM (Android)"]
+        APNS["APNs (iOS)"]
     end
 
+    AN[("Delivery Status / Analytics")]
     APP["Мобильное приложение"]
-    AN[("Delivery Status / Analytics<br/>(доставлено, открыто,<br/>невалидные токены)")]
 
-    ORD -- "события" --> KAFKA
-    CART -- "события" --> KAFKA
-    SCHED -- "триггерные события" --> KAFKA
-    CAMP -- "задания рассылок" --> KAFKA
-
+    ORD -- события --> KAFKA
+    CART -- события --> KAFKA
+    SCHED -- триггеры --> KAFKA
+    CAMP -- рассылки --> KAFKA
     KAFKA --> NS
-    NS <--> PREF
-    NS <--> TPL
-    NS <--> TOK
-    NS -- "готовые задания на отправку" --> QUEUE
+    NS --- PREF
+    NS --- TPL
+    NS --- TOK
+    NS -- задания --> QUEUE
     QUEUE --> PS
-    PS --> FCM
-    PS --> APNS
-    FCM --> APP
-    APNS --> APP
-    PS -- "статусы, невалидные токены" --> AN
-    AN -- "чистка токенов" --> TOK
-    APP -- "регистрация токена при запуске,<br/>события открытия пуша" --> TOK
+    PS --> FCM --> APP
+    PS --> APNS --> APP
+    PS -- статусы --> AN
+    AN -. чистка токенов .-> TOK
+    APP -. регистрация токена .-> TOK
 ```
 
 ## Компоненты и их ответственность
